@@ -112,7 +112,9 @@ The log at the bottom of the window ends each load line with what is holding the
 - [BUILD.md](BUILD.md): how to build the .exe yourself
 - Settings and log on your computer: `C:\ProgramData\renoir-boost`
 
-It includes one signed power module and two signed fan modules from [PawnIO.Modules 0.2.12](https://github.com/namazso/PawnIO.Modules/releases/tag/0.2.12), unmodified, under the LGPL 2.1 license.
+## License
+
+The code is under the [MIT license](LICENSE). The signed modules in `modules`, which are also inside the .exe, are not part of that: one power module and two fan modules from [PawnIO.Modules 0.2.12](https://github.com/namazso/PawnIO.Modules/releases/tag/0.2.12), unmodified, under the [LGPL 2.1](modules/COPYING.txt).
 
 ## Contributors
 
