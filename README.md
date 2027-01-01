@@ -16,7 +16,7 @@ The program recognizes the chip by itself and refuses to run on any other.
 
 ## First run
 
-1. Download [ryzen-boost.zip](ryzen-boost.zip), unzip it and open `RyzenBoost.exe`. It asks for administrator rights, which changing power limits needs. Windows may say "Windows protected your PC", because the program isn't signed. If you're happy to run it: More info > Run anyway.
+1. Unzip the folder and open `RyzenBoost.exe`. It asks for administrator rights, which changing power limits needs. Windows may say "Windows protected your PC", because the program isn't signed. If you're happy to run it: More info > Run anyway.
 2. On a computer that has never run it, click **Install driver (PawnIO)**, then restart the program. Some game anti-cheats block this driver (FACEIT is one).
 3. Click **Check this computer**. Every line should say `ok`.
 4. Click **Measure stock speed** (about 4 minutes, close other programs).
@@ -102,16 +102,8 @@ The log at the bottom of the window ends each load line with what is holding the
 
 ## Files
 
-- `boost_app.py`: the menu, and what runs in the background
-- `renoir_boost.py`: the engine for the processor and fan
-- `gpu_tune.py`: the undervolt for the RTX 3060
-- `modules`: signed PawnIO modules
-- [BUILD.md](BUILD.md): how to build the .exe yourself
-- Settings and log on your computer: `C:\ProgramData\renoir-boost`
+- `RyzenBoost.exe`: the program
+- `source`: the full source code and how to build the .exe yourself
+- Settings and log: `C:\ProgramData\renoir-boost`
 
 It includes one signed power module and two signed fan modules from [PawnIO.Modules 0.2.12](https://github.com/namazso/PawnIO.Modules/releases/tag/0.2.12), unmodified, under the LGPL 2.1 license.
-
-## Contributors
-
-- [kanatoly](https://github.com/kanatoly): idea, direction and testing on a real ThinkPad X13
-- [Claude](https://claude.ai) (Anthropic): code and documentation
