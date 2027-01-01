@@ -16,7 +16,7 @@ The program recognizes the chip by itself and refuses to run on any other.
 
 ## First run
 
-1. Download `ryzen-boost.zip` from [Releases](https://github.com/kanatoly/ryzen-boost/releases), unzip it and open `RyzenBoost.exe`. It asks for administrator rights, which changing power limits needs. Windows may say "Windows protected your PC", because the program isn't signed. If you're happy to run it: More info > Run anyway.
+1. Download [ryzen-boost.zip](ryzen-boost.zip), unzip it and open `RyzenBoost.exe`. It asks for administrator rights, which changing power limits needs. Windows may say "Windows protected your PC", because the program isn't signed. If you're happy to run it: More info > Run anyway.
 2. On a computer that has never run it, click **Install driver (PawnIO)**, then restart the program. Some game anti-cheats block this driver (FACEIT is one).
 3. Click **Check this computer**. Every line should say `ok`.
 4. Click **Measure stock speed** (about 4 minutes, close other programs).
