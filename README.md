@@ -85,7 +85,7 @@ Ticking the box copies the program to `C:\Program Files\Ryzen Boost` and adds a 
 
 - **Ready:** full power is unlocked, so a load gets it at once. Unlocked power isn't used power.
 - **Low power (4750U only):** after 2 minutes without keyboard or mouse, if nothing is running. Your first touch ends it.
-- **Boosting:** on ThinkPads the fan goes to full speed after about a second of 35% load, at 70 °C with 20% load, or at 85 °C.
+- **Boosting:** on ThinkPads the fan goes to full speed at 75 °C under load, or at 85 °C with any load. As soon as the chip is below 65 °C, the laptop's own quieter fan control takes over again.
 - **On battery:** stock power limits, but no boost delay on the laptops.
 
 Safety: it goes back to stock limits for a minute at 100 °C, steps itself down if the chip's emergency throttling kicks in, and stops if it can't read the temperature.

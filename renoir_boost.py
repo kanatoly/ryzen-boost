@@ -90,10 +90,8 @@ AUTO_QUIET_LOAD = 8.0       # calm means below both of these
 AUTO_QUIET_CORE = 35.0
 AUTO_HOLD = 10.0            # go idle after this many calm seconds
 AUTO_TICK = 0.25
-AUTO_FAN_TEMP = 70.0        # full fan at this temperature...
-AUTO_FAN_LOAD = 20.0        # ...if the load is at least this. One busy thread
-                            # passes 70 C easily and gains nothing from it.
-AUTO_FAN_ALWAYS = 85.0      # full fan from here on, whatever the load
+AUTO_FAN_LOAD = 20.0        # a hot chip gets full fan from this load. One busy thread
+                            # passes 75 C easily and gains nothing from it.
 
 # Nothing above these is ever sent, whatever is typed on the command line.
 HARD_MAX = dict(fast=50, slow_start=35, slow_cap=35, slow_time=60,
@@ -160,10 +158,10 @@ FAN_WATCHDOG = 30           # ThinkPad: fan returns to auto if we die
 FAN_KEEPALIVE = 10
 
 FAN_ON_LOAD = 35.0          # percent of all threads, for one second
-FAN_ON_TEMP = 62.0
-FAN_OFF_LOAD = 15.0
-FAN_OFF_TEMP = 55.0
-FAN_HOLD = 20.0             # stay calm this long before giving the fan back
+FAN_ON_TEMP = 75.0          # full fan under load from here on...
+FAN_ALWAYS = 85.0           # ...and from here on whatever the load
+FAN_OFF_TEMP = 65.0         # below this the laptop's own quiet control is back
+FAN_LAUNCH = 20.0           # --fan-on-launch: full fan for this long
 
 
 def log(msg):
@@ -1101,33 +1099,38 @@ class AutoPolicy:
 
 
 class FanPolicy:
-    """Decides when the fan should be flat out. No I/O, so it is testable."""
+    """Decides when the fan should be flat out. No I/O, so it is testable.
 
-    def __init__(self, tick=TICK, on_temp=FAN_ON_TEMP, min_load=0.0):
+    Starts under load once the chip is hot, and gives the fan back as soon as
+    it has cooled down, whatever the load. The gap between the two keeps it
+    from switching back and forth.
+    """
+
+    def __init__(self, tick=TICK, min_load=0.0):
         self.need = round(1 / tick)
-        self.on_temp, self.min_load = on_temp, min_load
+        self.min_load = min_load
         self.smooth = 0.5 * tick        # averages the load over about 2 s
         self.load_avg = 0.0
         self.active = False
-        self.busy_ticks = 0
-        self.calm_since = None
+        self.busy_ticks = self.cool_ticks = 0
+        self.launched = 0.0
 
-    def update(self, now, load, temp):
+    def launch(self, now):
+        self.launched = now + FAN_LAUNCH
+
+    def update(self, now, load, temp, average):
+        """average: the temperature over the last seconds. Heavy load needn't
+        wait for it, but a short spike alone doesn't start the fan."""
         self.busy_ticks = self.busy_ticks + 1 if load >= FAN_ON_LOAD else 0
         self.load_avg += self.smooth * (load - self.load_avg)
-        if self.busy_ticks >= self.need or temp >= AUTO_FAN_ALWAYS or \
-                (temp >= self.on_temp and self.load_avg >= self.min_load):
+        self.cool_ticks = self.cool_ticks + 1 if temp < FAN_OFF_TEMP else 0
+        steady = min(temp, average)
+        if now < self.launched or steady >= FAN_ALWAYS or \
+                (self.busy_ticks >= self.need and temp >= FAN_ON_TEMP) or \
+                (self.load_avg >= self.min_load and steady >= FAN_ON_TEMP):
             self.active = True
-            self.calm_since = None
-        elif self.active:
-            if load < FAN_OFF_LOAD and temp < FAN_OFF_TEMP:
-                if self.calm_since is None:
-                    self.calm_since = now
-                elif now - self.calm_since >= FAN_HOLD:
-                    self.active = False
-                    self.calm_since = None
-            else:
-                self.calm_since = None
+        elif self.cool_ticks >= self.need:
+            self.active = False
         return self.active
 
 
@@ -1343,9 +1346,7 @@ class Booster:
         self.tick = AUTO_TICK if auto else TICK
         self.watcher, self.fan_on_launch = watcher, fan_on_launch
         self.auto = AutoPolicy() if auto else None
-        self.policy = FanPolicy(self.tick,
-                                AUTO_FAN_TEMP if auto else FAN_ON_TEMP,
-                                AUTO_FAN_LOAD if auto else 0.0)
+        self.policy = FanPolicy(self.tick, AUTO_FAN_LOAD if auto else 0.0)
         self.why = None
         self.pushed = {}                # the limits we last sent
         self.sent = {}                  # every setting of ours, newest value
@@ -1600,7 +1601,7 @@ class Booster:
                                    self.watcher is not None and not here)
             self.why = why or self.why
             if opened and self.fan_on_launch and ac:
-                self.policy.active, self.policy.calm_since = True, None
+                self.policy.launch(now)
             if not self.auto.active and mode != "stock":
                 if not ac:
                     mode = "rest"
@@ -1635,7 +1636,7 @@ class Booster:
         if fresh:
             self.publish(dict(self.info, load=load, mode=mode,
                               fan=self.fan_on and self.fan.works))
-        self.run_fan(now, load, mode)
+        self.run_fan(now, load, temp, mode)
         self.watch_burst(now, load, fresh)
         if load < 70 and self.temp_avg < 80:
             self.next_report = now + 2      # first line soon after load starts
@@ -1713,14 +1714,14 @@ class Booster:
             f" C" + (f", fan {speed}" if self.fan.works else "") +
             f", held back by: {explain_limiter(i)}")
 
-    def run_fan(self, now, load, mode):
+    def run_fan(self, now, load, temp, mode):
         hot = now < self.critical_until
-        want = self.policy.update(now, load, self.temp_avg)
+        want = self.policy.update(now, load, temp, self.temp_avg)
         want = hot or (want and mode in ("full", "idle"))
         if not self.fan.works:
             return
         if want and not self.fan_on:
-            log(f"Fan to maximum (load {load:.0f}%, {self.temp_avg:.0f} C).")
+            log(f"Fan to maximum (load {load:.0f}%, {temp:.0f} C).")
             if not self.fan.maximum():
                 log("The fan command failed.")
             self.next_fan = now + FAN_KEEPALIVE
@@ -1729,7 +1730,7 @@ class Booster:
                 log("The firmware had taken the fan back; full speed again.")
             self.next_fan = now + FAN_KEEPALIVE
         elif not want and self.fan_on:
-            log("Fan back to automatic.")
+            log(f"Fan back to automatic ({temp:.0f} C).")
             self.fan.auto()
         self.fan_on = want
 
